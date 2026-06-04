@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clipdate — turn any image or message into calendar events</title>
+<meta name="description" content="Drop a screenshot, flyer, or note and AI adds the events to your Google or Outlook calendar. Open source." />
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#141925; --border:#242c3a; --text:#e8edf5;
+    --muted:#97a3b6; --accent:#6366f1; --accent2:#22d3ee; --ok:#34d399;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}
+  .container{max-width:1000px;margin:0 auto;padding:0 24px}
+  a{color:inherit;text-decoration:none}
+  .btn{display:inline-block;background:var(--accent);color:#fff;padding:13px 22px;border-radius:11px;font-weight:600;transition:transform .12s,box-shadow .12s;border:1px solid transparent}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(99,102,241,.35)}
+  .btn.ghost{background:transparent;border-color:var(--border);color:var(--text)}
+  .btn.ghost:hover{box-shadow:none;border-color:var(--accent2)}
+
+  /* nav */
+  nav{position:sticky;top:0;backdrop-filter:blur(10px);background:rgba(11,14,20,.7);border-bottom:1px solid var(--border);z-index:10}
+  nav .container{display:flex;align-items:center;gap:14px;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+  .logo .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+  nav .spacer{flex:1}
+  nav a.link{color:var(--muted);font-size:14px;margin-right:18px}
+  nav a.link:hover{color:var(--text)}
+
+  /* hero */
+  .hero{text-align:center;padding:90px 0 60px}
+  .pill{display:inline-block;font-size:13px;color:var(--accent2);border:1px solid var(--border);padding:6px 14px;border-radius:999px;margin-bottom:22px}
+  .hero h1{font-size:clamp(34px,6vw,60px);line-height:1.08;letter-spacing:-.02em;margin-bottom:18px}
+  .hero h1 .grad{background:linear-gradient(120deg,var(--accent2),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p.lead{font-size:19px;color:var(--muted);max-width:620px;margin:0 auto 34px}
+  .cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+
+  /* mock demo */
+  .demo{margin:60px auto 0;max-width:760px;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  .demo .bar{display:flex;gap:7px;margin-bottom:18px}
+  .demo .bar i{width:11px;height:11px;border-radius:50%;background:var(--border);display:block}
+  .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.demo-grid{grid-template-columns:1fr}}
+  .drop{border:2px dashed var(--border);border-radius:13px;padding:26px 16px;text-align:center;color:var(--muted);font-size:14px}
+  .drop b{color:var(--text)}
+  .chip{display:inline-block;font-size:12px;background:#0f1320;border:1px solid var(--border);border-radius:8px;padding:4px 9px;margin-top:10px;color:var(--muted)}
+  .ev{background:#0f1320;border:1px solid var(--border);border-radius:11px;padding:13px;margin-bottom:10px}
+  .ev h4{font-size:15px;margin-bottom:4px}
+  .ev .m{font-size:12.5px;color:var(--muted)}
+  .arrow{color:var(--accent2);font-weight:700}
+
+  /* sections */
+  section{padding:70px 0}
+  .eyebrow{color:var(--accent2);font-size:13px;letter-spacing:.08em;text-transform:uppercase;text-align:center;margin-bottom:10px}
+  h2{font-size:clamp(26px,4vw,38px);text-align:center;letter-spacing:-.02em;margin-bottom:46px}
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:760px){.features{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:24px}
+  .card .ic{font-size:26px;margin-bottom:12px}
+  .card h3{font-size:18px;margin-bottom:8px}
+  .card p{color:var(--muted);font-size:14.5px}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;counter-reset:s}
+  @media(max-width:760px){.steps{grid-template-columns:1fr}}
+  .step{position:relative;padding-left:8px}
+  .step .n{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:700;margin-bottom:12px}
+  .step h3{font-size:17px;margin-bottom:6px}
+  .step p{color:var(--muted);font-size:14.5px}
+
+  .providers{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+  .prov{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 22px;font-weight:600;color:var(--muted)}
+  .prov span{color:var(--text)}
+
+  .final{text-align:center;background:linear-gradient(160deg,#141925,#10141f);border:1px solid var(--border);border-radius:20px;padding:56px 24px;margin:20px 0}
+  .final h2{margin-bottom:14px}
+  .final p{color:var(--muted);margin-bottom:26px}
+
+  footer{border-top:1px solid var(--border);padding:30px 0;color:var(--muted);font-size:14px;text-align:center}
+  .open{display:inline-flex;align-items:center;gap:8px;color:var(--ok);font-size:13px;border:1px solid var(--border);border-radius:999px;padding:5px 13px;margin-top:14px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container">
+    <div class="logo"><span class="dot"></span> Clipdate</div>
+    <div class="spacer"></div>
+    <a class="link" href="#how">How it works</a>
+    <a class="link" href="#features">Features</a>
+    <a class="btn ghost" href="https://github.com/navidak123/clipdate">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container">
+    <span class="pill">Free · open source · no signup</span>
+    <h1>A photo of an event,<br><span class="grad">on your calendar in seconds.</span></h1>
+    <p class="lead">Drop a screenshot, flyer, or message — or just type a note. AI reads the details and adds the events to your Google or Outlook calendar. You just confirm.</p>
+    <div class="cta-row">
+      <a class="btn" href="/">Try it free</a>
+      <a class="btn ghost" href="https://github.com/navidak123/clipdate">View on GitHub</a>
+    </div>
+
+    <div class="demo">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="demo-grid">
+        <div>
+          <div class="drop">
+            <b>Drop an image here</b><br>or type a message
+            <div class="chip">📸 soccer_flyer.jpg</div>
+            <div class="chip">"dentist Tue 3pm, dinner Fri 7:30 @ Luca's"</div>
+          </div>
+        </div>
+        <div>
+          <div class="ev">
+            <h4>⚽ Soccer practice</h4>
+            <div class="m">Sat, Jun 6 · 9:00–10:30 AM · Field 4</div>
+          </div>
+          <div class="ev">
+            <h4>🦷 Dentist</h4>
+            <div class="m">Tue, Jun 9 · 3:00 PM</div>
+          </div>
+          <div class="ev">
+            <h4>🍝 Dinner with Sam</h4>
+            <div class="m">Fri, Jun 12 · 7:30 PM · Luca's</div>
+          </div>
+          <div style="text-align:center;margin-top:6px" class="m">
+            <span class="arrow">→</span> Add to Google · Outlook · .ics
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="container">
+    <div class="eyebrow">Why it's nice</div>
+    <h2>Stop retyping dates from pictures</h2>
+    <div class="features">
+      <div class="card">
+        <div class="ic">🖼️</div>
+        <h3>Any input</h3>
+        <p>Screenshots, flyers, emails, group-chat messages, or a quick typed note. If it has an event in it, the AI finds it.</p>
+      </div>
+      <div class="card">
+        <div class="ic">✅</div>
+        <h3>You stay in control</h3>
+        <p>Events show up for review before anything is added. Edit the title, fix a time, then push to your calendar.</p>
+      </div>
+      <div class="card">
+        <div class="ic">🗓️</div>
+        <h3>Your calendar, your choice</h3>
+        <p>One-click add to Google or Outlook, or download a universal <b>.ics</b> file that works everywhere — no account needed.</p>
+      </div>
+      <div class="card">
+        <div class="ic">🆓</div>
+        <h3>Free to use</h3>
+        <p>Runs on Google Gemini's free tier — no account or payment to get started. Prefer Claude or OpenAI? Paste your own key in Settings; it stays in your browser.</p>
+      </div>
+      <div class="card">
+        <div class="ic">🔒</div>
+        <h3>Private by design</h3>
+        <p>No database of your life. Data flows between your browser, your AI key, and the calendar you connect — nothing else.</p>
+      </div>
+      <div class="card">
+        <div class="ic">⚡</div>
+        <h3>Self-host in minutes</h3>
+        <p>Clone, add keys, deploy to Vercel free. MIT licensed, hackable, contributions welcome.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="container">
+    <div class="eyebrow">How it works</div>
+    <h2>Three steps</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="n">1</div>
+        <h3>Drop or type</h3>
+        <p>Give it an image or a sentence. A flyer photo, a forwarded invite, "lunch with Priya next Thursday noon."</p>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <h3>AI reads it</h3>
+        <p>It extracts each event — title, date, time, place, attendees — and resolves "next Thursday" to a real date.</p>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <h3>Confirm & add</h3>
+        <p>Review the list, then send it to Google, Outlook, or download an .ics. Done.</p>
+      </div>
+    </div>
+    <div class="providers">
+      <div class="prov"><span>Google</span> Calendar</div>
+      <div class="prov"><span>Microsoft</span> Outlook</div>
+      <div class="prov"><span>.ics</span> anywhere</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <div class="final">
+      <h2>Free, open source, yours to run</h2>
+      <p>Clone it, plug in your keys, and never retype an event from a screenshot again.</p>
+      <a class="btn" href="https://github.com/navidak123/clipdate">View on GitHub</a>
+      <div><span class="open">● MIT licensed · self-hostable</span></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    Clipdate — built with Next.js + Claude. Replace <code>navidak123</code> with your GitHub handle.
+  </div>
+</footer>
+
+</body>
+</html>
